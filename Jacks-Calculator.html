@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en" dir="ltr"><head><meta charset="utf-8">
+<title>Jacks Score Calculator</title>
+<meta name="claude:search" content="A score calculator for the four-player card game Jacks, similar to Trix. It records Jacks, Suns, King of Hearts, Queens and Diamonds rounds, adds up points and marks the King and the Koz.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#e9efe9;--card:#fff;--ink:#14261d;--mute:#5d6f64;--line:#c9d6cc;--acc:#176b47;--on:#fff;--red:#b3261e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f1c16;--card:#182a21;--ink:#eaf2ec;--mute:#9db3a5;--line:#2e4639;--acc:#5cc893;--on:#08130d;--red:#ff8a80}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f1c16;--card:#182a21;--ink:#eaf2ec;--mute:#9db3a5;--line:#2e4639;--acc:#5cc893;--on:#08130d;--red:#ff8a80}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,Tahoma,sans-serif}
+main{max-width:520px;margin:auto;padding:14px}h1{font-size:1.4rem;margin:0 0 10px}h2{font-size:1rem;margin:0 0 8px}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.board{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.p{background:var(--card);border:2px solid var(--line);border-radius:10px;padding:8px;text-align:center}.p.k{border-color:var(--acc)}
+.p input{width:100%;text-align:center;border:0;background:none;color:var(--ink);font:bold 1rem system-ui}
+.p.r1,.p.r2,.p.r3,.p.r4{color:#1d1606}.p[class*=" r"] input,.p[class*=" r"] .tag{color:inherit;font-weight:700}
+.p.r1{background:linear-gradient(135deg,#b8860b,#ffe98a 45%,#d4a017 70%,#fff1a8);border-color:#a87908}
+.p.r2{background:linear-gradient(135deg,#9aa1a8,#f4f6f8 45%,#aeb5bc 70%,#e8ebee);border-color:#868e96}
+.p.r3{background:linear-gradient(135deg,#9a5b2b,#e8ab75 45%,#b06d38 70%,#dc9a63);border-color:#804817}
+.p.r4{background:radial-gradient(circle at 20% 25%,#8a4a22aa 0 9%,transparent 22%),radial-gradient(circle at 82% 75%,#7a3b16bb 0 12%,transparent 28%),repeating-linear-gradient(0deg,#8d918c 0 5px,#b7bab4 5px 8px,#70746f 8px 10px);border:3px dashed #5d3a22}
+.p.r4 .s,.p.r4 input,.p.r4 .tag{background:#f1eee6d9;border-radius:6px}
+.nums{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:2px 0 10px;direction:ltr}.nums button{padding:8px 0}
+.s{font-size:2rem;font-weight:800;direction:ltr}.tag{font-size:.85rem;color:var(--mute);min-height:1.3em}
+button,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer}
+button[aria-pressed=true],button.go{background:var(--acc);color:var(--on);border-color:var(--acc)}button:disabled{opacity:.35}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.ctr{display:grid;grid-template-columns:1fr auto auto auto;gap:6px;align-items:center;margin-bottom:6px}
+.ctr b{min-width:2em;text-align:center}.go{width:100%;margin-top:10px;font-weight:700}.err{color:var(--red);min-height:1.4em}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:.85rem}td,th{border-bottom:1px solid var(--line);padding:5px;text-align:center}td.n{direction:ltr}
+h1{display:flex;justify-content:space-between;align-items:center}#fs{font-size:.9rem;font-weight:400}
+@media(min-width:800px){main{max-width:none;padding:20px 28px;display:grid;grid-template-columns:1fr 1fr;gap:0 16px;align-content:start}h1,.board{grid-column:1/-1}.board{grid-template-columns:repeat(4,1fr)}section{align-self:start}.s{font-size:3rem}}
+</style></head><body><main>
+<h1>♥ Jacks calculator <button id="fs">⛶ Full screen</button></h1>
+<div class="board" id="board"></div>
+<section id="play"></section>
+<section><h2>Rounds</h2><div class="scroll"><table id="hist"></table></div>
+<div class="row" style="margin-top:8px"><button id="undo">Undo last round</button><button id="reset">New game</button></div></section>
+</main>
+<script>
+const C={suns:["Suns (tricks)",13,-15],khearts:["King of Hearts",1,-75],queens:["Queens",4,-25],diamonds:["Diamonds",13,-10]};
+let S={names:["Player 1","Player 2","Player 3","Player 4"],rounds:[]};
+try{const v=JSON.parse(localStorage.getItem("jacks"));if(v&&v.names&&v.rounds){S=v;S.names=S.names.map(n=>n.replace(/^لاعب /,"Player "))}}catch(e){}
+let owner=null,sel=[],order=[],cnt={},armed=false;
+const $=id=>document.getElementById(id),esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const save=()=>{try{localStorage.setItem("jacks",JSON.stringify(S))}catch(e){}};
+function status(p){const r=S.rounds.filter(x=>x.owner===p),used=r.flatMap(x=>x.sel);return{used,cr:r.filter(x=>!x.sel.includes("jacks")).length,done:used.length===5}}
+const totals=()=>[0,1,2,3].map(i=>S.rounds.reduce((a,r)=>a+r.pts[i],0));
+function board(){const t=totals(),hi=Math.max(...t),lo=Math.min(...t),on=S.rounds.length&&hi!==lo,rank=x=>!on?0:x===lo?4:1+t.filter(y=>y>x).length;
+$("board").innerHTML=S.names.map((n,i)=>`<div class="p r${rank(t[i])}"><input aria-label="Player name" data-n="${i}" value="${esc(n)}"><div class="s">${t[i]}</div><div class="tag">${["","👑 King","🥈 2nd","🥉 3rd","Koz"][rank(t[i])]}</div></div>`).join("")}
+const noTricks=i=>sel.includes("suns")&&!!cnt.suns&&cnt.suns.reduce((a,b)=>a+b)===13&&!cnt.suns[i];
+function play(){
+if([0,1,2,3].every(i=>status(i).done)){const t=totals(),hi=Math.max(...t);$("play").innerHTML=`<h2>Game over 🎉 King: ${S.names.filter((n,i)=>t[i]===hi).map(esc).join(" & ")}</h2>`;return}
+if(owner===null||status(owner).done)owner=[0,1,2,3].find(i=>!status(i).done);
+const st=status(owner),left=Object.keys(C).filter(k=>!st.used.includes(k));
+if(st.cr===1&&!sel.includes("jacks"))sel=[...left];
+let h=`<div class="row"><label for="own">Who’s choosing?</label><select id="own">${S.names.map((n,i)=>`<option value="${i}" ${i===owner?"selected":""} ${status(i).done?"disabled":""}>${esc(n)}</option>`).join("")}</select></div><p class="row">`;
+h+=["jacks",...Object.keys(C)].map(k=>`<button data-c="${k}" aria-pressed="${sel.includes(k)}" ${st.used.includes(k)?"disabled":""}>${k==="jacks"?"Jacks":C[k][0]}</button>`).join("")+`<button id="kolo" aria-pressed="${sel.length===4}" ${left.length<4?"disabled":""}>Kolo ya waleed</button></p>`;
+if(st.cr===1&&left.length)h+=`<p class="tag">This is their last contract round, so it takes all the remaining ones.</p>`;
+if(sel.includes("jacks"))h+=`<p>Tap players in finishing order:</p><div class="row">${S.names.map((n,i)=>{const x=order.indexOf(i);return`<button data-o="${i}" aria-pressed="${x>=0}">${esc(n)}${x>=0?" ("+(x+1)+")":""}</button>`}).join("")}</div>`;
+else Object.keys(C).filter(k=>sel.includes(k)).forEach(k=>{const v=cnt[k]||(cnt[k]=[0,0,0,0]),sum=v.reduce((a,b)=>a+b),max=C[k][1];
+h+=`<h2 style="margin-top:12px">${C[k][0]} (${sum}/${max})</h2>`+S.names.map((n,i)=>{const no=k!=="suns"&&noTricks(i);return`<div>${esc(n)}${no?' <span class="tag">(no tricks)</span>':""}</div><div class="nums">${Array.from({length:max+1},(_,x)=>`<button data-k="${k}" data-i="${i}" data-v="${x}" aria-pressed="${v[i]===x}" ${x&&(no||sum-v[i]+x>max)?"disabled":""}>${x}</button>`).join("")}</div>`}).join("")});
+$("play").innerHTML=h+`<button class="go" id="add">Save round</button><div class="err" id="err" role="alert"></div>`}
+function hist(){$("hist").innerHTML=`<tr><th>Round</th>${S.names.map(n=>`<th>${esc(n)}</th>`).join("")}</tr>`+S.rounds.map(r=>`<tr><td>${esc(S.names[r.owner])}: ${r.sel.map(k=>k==="jacks"?"Jacks":C[k][0]).join(" + ")}</td>${r.pts.map(p=>`<td class="n">${p}</td>`).join("")}</tr>`).join("")}
+function draw(){board();play();hist()}
+const clear=()=>{sel=[];order=[];cnt={}};
+function add(){const fail=m=>$("err").textContent=m;let pts=[0,0,0,0];
+if(!sel.length)return fail("Choose a game first.");
+if(sel.includes("jacks")){if(order.length<4)return fail("Rank all four players.");order.forEach((p,x)=>pts[p]=200-50*x)}
+else for(const k of sel){const v=cnt[k];if(v.reduce((a,b)=>a+b)!==C[k][1])return fail(C[k][0]+": the total must be "+C[k][1]);v.forEach((n,i)=>pts[i]+=n*C[k][2])}
+S.rounds.push({owner,sel:[...sel],pts});if(status(owner).done)owner=null;clear();save();draw()}
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+if(b.id!=="reset"){armed=false;$("reset").textContent="New game"}
+if(d.c){const c=d.c;if(c==="jacks")sel=sel.includes(c)?[]:[c];else{sel=sel.filter(x=>x!=="jacks");sel=sel.includes(c)?sel.filter(x=>x!==c):[...sel,c]}play()}
+else if(d.o){const i=+d.o;order=order.includes(i)?order.filter(x=>x!==i):[...order,i];play()}
+else if(d.k){cnt[d.k][+d.i]=+d.v;for(let i=0;i<4;i++)if(noTricks(i))sel.forEach(k=>{if(k!=="suns"&&cnt[k])cnt[k][i]=0});play()}
+else if(b.id==="kolo"){sel=Object.keys(C);play()}
+else if(b.id==="add")add();
+else if(b.id==="fs"){try{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>{})}catch(x){}}
+else if(b.id==="undo"){const r=S.rounds.pop();if(r){owner=r.owner;clear();save();draw()}}
+else if(b.id==="reset"){if(!armed){armed=true;b.textContent="Tap again to confirm";return}armed=false;b.textContent="New game";S.rounds=[];owner=null;clear();save();draw()}});
+document.addEventListener("change",e=>{const t=e.target;if(t.id==="own"){owner=+t.value;clear();play()}else if(t.dataset.n){S.names[+t.dataset.n]=t.value.trim()||"Player "+(+t.dataset.n+1);save();draw()}});
+draw();
+</script></body></html>
