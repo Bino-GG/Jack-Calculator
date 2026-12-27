@@ -4,9 +4,7 @@
 <meta name="claude:search" content="A score calculator for the four-player card game Jacks, similar to Trix. It records Jacks, Suns, King of Hearts, Queens and Diamonds rounds, adds up points and marks the King and the Kouz.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
-:root{--bg:#e9efe9;--card:#fff;--ink:#14261d;--mute:#5d6f64;--line:#c9d6cc;--acc:#176b47;--on:#fff;--red:#b3261e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f1c16;--card:#182a21;--ink:#eaf2ec;--mute:#9db3a5;--line:#2e4639;--acc:#5cc893;--on:#08130d;--red:#ff8a80}}
-:root[data-theme=dark]{color-scheme:dark;--bg:#0f1c16;--card:#182a21;--ink:#eaf2ec;--mute:#9db3a5;--line:#2e4639;--acc:#5cc893;--on:#08130d;--red:#ff8a80}
+:root{color-scheme:light;--bg:#fff;--card:#fff;--ink:#141a26;--mute:#566074;--line:#d5dbe6;--acc:#1457d9;--on:#fff;--page:#fff;--red:#b3261e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,Tahoma,sans-serif}
 main{max-width:520px;margin:auto;padding:14px}h1{font-size:1.4rem;margin:0 0 10px}h2{font-size:1rem;margin:0 0 8px}
 section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
@@ -36,6 +34,12 @@ h1{display:flex;justify-content:space-between;align-items:center}#fs{font-size:.
 #wz .go{min-height:64px;font-size:1.3rem}
 .top{grid-column:1/-1;position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding:6px 0;margin-bottom:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.top h1{margin:0;margin-inline-end:auto;font-size:1.2rem}
 .nm{width:100%;border:0;background:none;color:inherit;font-weight:700;padding:2px}#wz input{font:700 1.5rem system-ui;padding:12px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);text-align:center}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0a0a0b;--card:#1a1a1d;--ink:#f5f1ea;--mute:#ada79e;--line:#3a373b;--acc:#c8102e;--page:radial-gradient(ellipse at 50% 0,#1f1416,#0a0a0b 70%) fixed #0a0a0b}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0a0a0b;--card:#1a1a1d;--ink:#f5f1ea;--mute:#ada79e;--line:#3a373b;--acc:#c8102e;--page:radial-gradient(ellipse at 50% 0,#1f1416,#0a0a0b 70%) fixed #0a0a0b}
+body,#wz,.top{background:var(--page)}
+.top h1,#wz .q,#wz .who{color:var(--ink)}#wz .q{font-size:1.25rem;font-weight:600}#wz .who{font-size:clamp(1.8rem,9vw,3rem)}
+section,.p,button,select{box-shadow:0 2px 8px #0004}button{border-radius:12px;min-height:44px}
+.card{aspect-ratio:5/7;height:clamp(120px,24vh,230px);width:auto!important;background:center/contain no-repeat;filter:drop-shadow(0 8px 14px #0007)}
 </style></head><body><main>
 <header class="top"><h1>♥ Jacks</h1><button class="go" id="reset" style="width:auto;margin:0">＋ New game</button><button id="names">✎ Names</button><button id="fs" aria-label="Full screen">⛶</button></header>
 <div class="board" id="board"></div>
@@ -67,10 +71,18 @@ function enter(){W.p=null;W.f=[false,false,false,false];let k;while((k=W.steps[W
 const next=()=>{W.s++;enter()},snap=()=>W.back.push(JSON.stringify([W.s,W.p,W.v,W.order,W.f]));
 function points(){const pts=[0,0,0,0];W.steps.forEach(k=>{if(k==="jacks")W.order.forEach((p,x)=>pts[p]=200-50*x);else W.v[k].forEach((n,i)=>pts[i]+=n*C[k][2])});return pts}
 function start(){const steps=["jacks",...Object.keys(C)].filter(k=>sel.includes(k));W={steps,s:0,p:0,v:{},order:[],back:[]};steps.forEach(k=>W.v[k]=[0,0,0,0]);enter();wiz()}
+const SU={h:"M50 90C20 66 6 50 6 32C6 6 40 2 50 26C60 2 94 6 94 32C94 50 80 66 50 90Z",d:"M50 4L86 50L50 96L14 50Z",s:"M50 6C74 30 94 42 94 62C94 84 66 88 55 70L62 94H38L45 70C34 88 6 84 6 62C6 42 26 30 50 6Z",c:"M50 6a20 20 0 0 1 14 34a20 20 0 1 1-9 33L62 94H38L45 73a20 20 0 1 1-9-33a20 20 0 0 1 14-34Z"};
+const url=b=>`url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 250 350">${b}</svg>`)}")`;
+const pip=(s,x,y,w)=>`<path transform="translate(${x} ${y}) scale(${w/100})" fill="${s==="h"||s==="d"?"#c8102e":"#111"}" d="${SU[s]}"/>`;
+function face(r,s){const red=s==="h"||s==="d",c=red?"#c8102e":"#111",corner=`<text x="30" y="46" text-anchor="middle" font-family="Georgia,serif" font-size="42" font-weight="bold" fill="${c}">${r}</text>${pip(s,16,54,28)}`;
+return url(`<rect x="3" y="3" width="244" height="344" rx="18" fill="#fffdf8" stroke="#bbb" stroke-width="3"/>${corner}<g transform="rotate(180 125 175)">${corner}</g>`+(r==="A"?pip(s,60,110,130):`<rect x="58" y="42" width="134" height="266" rx="10" fill="none" stroke="#c9a23a" stroke-width="3"/><path d="M82 128L74 74L104 100L125 62L146 100L176 74L168 128Z" fill="#d9ad32" stroke="#8a6414" stroke-width="3"/>${pip(s,70,152,110)}`))}
+const backCard=()=>url(`<defs><pattern id="p" width="22" height="22" patternUnits="userSpaceOnUse"><path d="M11 0L22 11L11 22L0 11Z" fill="none" stroke="#f3d58a" stroke-width="2"/></pattern></defs><rect x="3" y="3" width="244" height="344" rx="18" fill="#fff" stroke="#888" stroke-width="3"/><rect x="18" y="18" width="214" height="314" rx="10" fill="#8e1b25"/><rect x="18" y="18" width="214" height="314" rx="10" fill="url(#p)"/>`);
 function wiz(){const el=$("wz");el.hidden=!W;if(!W)return;
 if(W.m){el.innerHTML=W.m==="names"?`<div class="q">Player names</div>`+S.names.map((n,i)=>`<input data-n="${i}" value="${esc(n)}" aria-label="Player ${i+1}" autocomplete="off">`).join("")+`<button class="go" data-w="close">Done ✓</button>`:`<div class="who" style="font-size:2rem">${W.m==="undo"?"Undo the last round?":"Start a new game? All scores will be cleared."}</div><button class="go" data-w="yes">Yes</button><button data-w="close">No, go back</button>`;return}
 const k=W.steps[W.s];
+const art=k==="suns"?backCard():k==="khearts"?face("K","h"):k==="queens"?face("Q","cdhs"[Math.min(sum(W.v.queens),3)]):k==="diamonds"?face("A","d"):"";
 let h=`<div class="bar"><button data-w="back" ${W.back.length?"":"disabled"}>← Back</button><button data-w="close">✕ Cancel</button></div>`;
+if(art)h+=`<div class="card" aria-hidden="true" style='background-image:${art}'></div>`;
 const names=(label,off)=>`<div class="big two">${S.names.map((n,i)=>`<button data-n2="${i}" aria-pressed="${numeric(k)?W.p===i:label(i)!==""}" ${off(i)?"disabled":""}>${esc(n)}<br>${label(i)}</button>`).join("")}</div>`;
 if(!k){const p=points();h+=`<div class="q">Round result</div>`+S.names.map((n,i)=>`<div class="bar who" style="font-size:1.8rem"><span>${esc(n)}</span><bdi dir="ltr">${p[i]}</bdi></div>`).join("")+`<button class="go" data-w="save">Save ✓</button>`}
 else if(numeric(k)){const i=W.p,rem=C[k][1]-sum(W.v[k]);h+=`<div class="q">${C[k][0]} · ${rem} left · tap a name, then a number</div>`+names(j=>W.f[j]||(k!=="suns"&&!elig(j))?String(W.v[k][j]):"",j=>k!=="suns"&&!elig(j));if(i!==null)h+=`<div class="who">${esc(S.names[i])}</div><div class="big">${Array.from({length:rem+W.v[k][i]+1},(_,x)=>`<button data-num="${x}">${x}</button>`).join("")}</div>`}
