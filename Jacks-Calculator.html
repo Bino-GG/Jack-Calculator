@@ -28,52 +28,71 @@ button[aria-pressed=true],button.go{background:var(--acc);color:var(--on);border
 .scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:.85rem}td,th{border-bottom:1px solid var(--line);padding:5px;text-align:center}td.n{direction:ltr}
 h1{display:flex;justify-content:space-between;align-items:center}#fs{font-size:.9rem;font-weight:400}
 @media(min-width:800px){main{max-width:none;padding:20px 28px;display:grid;grid-template-columns:1fr 1fr;gap:0 16px;align-content:start}h1,.board{grid-column:1/-1}.board{grid-template-columns:repeat(4,1fr)}section{align-self:start}.s{font-size:3rem}}
+#wz{position:fixed;inset:0;z-index:20;background:var(--bg);overflow:auto;display:flex;flex-direction:column;gap:14px;padding:calc(14px + env(safe-area-inset-top,0px)) 14px calc(14px + env(safe-area-inset-bottom,0px))}
+#wz[hidden]{display:none}#wz>*{width:100%;max-width:640px;margin-inline:auto}.bar{display:flex;justify-content:space-between}
+.q{text-align:center;color:var(--mute);font-size:1.2rem}.who{text-align:center;font-size:clamp(2.6rem,13vw,5rem);font-weight:800;line-height:1.2;overflow-wrap:anywhere}
+.big{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.big.two{grid-template-columns:1fr 1fr}.big button{min-height:72px;font-size:1.6rem;font-weight:700}
+#wz .go{min-height:64px;font-size:1.3rem}
 </style></head><body><main>
 <h1>♥ Jacks calculator <button id="fs">⛶ Full screen</button></h1>
 <div class="board" id="board"></div>
 <section id="play"></section>
-<section><h2>Rounds</h2><div class="scroll"><table id="hist"></table></div>
-<div class="row" style="margin-top:8px"><button id="undo">Undo last round</button><button id="reset">New game</button></div></section>
+<section><details><summary>Rounds</summary><div class="scroll"><table id="hist"></table></div>
+<div class="row" style="margin-top:8px"><button id="undo">Undo last round</button><button id="reset">New game</button></div></details></section>
+<div id="wz" hidden></div>
 </main>
 <script>
 const C={suns:["Suns (tricks)",13,-15],khearts:["King of Hearts",1,-75],queens:["Queens",4,-25],diamonds:["Diamonds",13,-10]};
 let S={names:["Player 1","Player 2","Player 3","Player 4"],rounds:[]};
 try{const v=JSON.parse(localStorage.getItem("jacks"));if(v&&v.names&&v.rounds){S=v;S.names=S.names.map(n=>n.replace(/^لاعب /,"Player "))}}catch(e){}
-let owner=null,sel=[],order=[],cnt={},armed=false;
+let owner=null,sel=[],armed=false;
 const $=id=>document.getElementById(id),esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const save=()=>{try{localStorage.setItem("jacks",JSON.stringify(S))}catch(e){}};
 function status(p){const r=S.rounds.filter(x=>x.owner===p),used=r.flatMap(x=>x.sel);return{used,cr:r.filter(x=>!x.sel.includes("jacks")).length,done:used.length===5}}
 const totals=()=>[0,1,2,3].map(i=>S.rounds.reduce((a,r)=>a+r.pts[i],0));
 function board(){const t=totals(),hi=Math.max(...t),lo=Math.min(...t),on=S.rounds.length&&hi!==lo,rank=x=>!on?0:x===lo?4:1+t.filter(y=>y>x).length;
 $("board").innerHTML=S.names.map((n,i)=>`<div class="p r${rank(t[i])}"><input aria-label="Player name" data-n="${i}" value="${esc(n)}"><div class="s">${t[i]}</div><div class="tag">${["","👑 King","🥈 2nd","🥉 3rd","Koz"][rank(t[i])]}</div></div>`).join("")}
-const noTricks=i=>sel.includes("suns")&&!!cnt.suns&&cnt.suns.reduce((a,b)=>a+b)===13&&!cnt.suns[i];
 function play(){
 if([0,1,2,3].every(i=>status(i).done)){const t=totals(),hi=Math.max(...t);$("play").innerHTML=`<h2>Game over 🎉 King: ${S.names.filter((n,i)=>t[i]===hi).map(esc).join(" & ")}</h2>`;return}
 if(owner===null||status(owner).done)owner=[0,1,2,3].find(i=>!status(i).done);
 const st=status(owner),left=Object.keys(C).filter(k=>!st.used.includes(k));
 if(st.cr===1&&!sel.includes("jacks"))sel=[...left];
-let h=`<div class="row"><label for="own">Who’s choosing?</label><select id="own">${S.names.map((n,i)=>`<option value="${i}" ${i===owner?"selected":""} ${status(i).done?"disabled":""}>${esc(n)}</option>`).join("")}</select></div><p class="row">`;
-h+=["jacks",...Object.keys(C)].map(k=>`<button data-c="${k}" aria-pressed="${sel.includes(k)}" ${st.used.includes(k)?"disabled":""}>${k==="jacks"?"Jacks":C[k][0]}</button>`).join("")+`<button id="kolo" aria-pressed="${sel.length===4}" ${left.length<4?"disabled":""}>Kolo ya waleed</button></p>`;
-if(st.cr===1&&left.length)h+=`<p class="tag">This is their last contract round, so it takes all the remaining ones.</p>`;
-if(sel.includes("jacks"))h+=`<p>Tap players in finishing order:</p><div class="row">${S.names.map((n,i)=>{const x=order.indexOf(i);return`<button data-o="${i}" aria-pressed="${x>=0}">${esc(n)}${x>=0?" ("+(x+1)+")":""}</button>`}).join("")}</div>`;
-else Object.keys(C).filter(k=>sel.includes(k)).forEach(k=>{const v=cnt[k]||(cnt[k]=[0,0,0,0]),sum=v.reduce((a,b)=>a+b),max=C[k][1];
-h+=`<h2 style="margin-top:12px">${C[k][0]} (${sum}/${max})</h2>`+S.names.map((n,i)=>{const no=k!=="suns"&&noTricks(i);return`<div>${esc(n)}${no?' <span class="tag">(no tricks)</span>':""}</div><div class="nums">${Array.from({length:max+1},(_,x)=>`<button data-k="${k}" data-i="${i}" data-v="${x}" aria-pressed="${v[i]===x}" ${x&&(no||sum-v[i]+x>max)?"disabled":""}>${x}</button>`).join("")}</div>`}).join("")});
-$("play").innerHTML=h+`<button class="go" id="add">Save round</button><div class="err" id="err" role="alert"></div>`}
+$("play").innerHTML=`<div class="row"><label for="own">Who’s choosing?</label><select id="own">${S.names.map((n,i)=>`<option value="${i}" ${i===owner?"selected":""} ${status(i).done?"disabled":""}>${esc(n)}</option>`).join("")}</select></div><p class="row">`+["jacks",...Object.keys(C)].map(k=>`<button data-c="${k}" aria-pressed="${sel.includes(k)}" ${st.used.includes(k)?"disabled":""}>${k==="jacks"?"Jacks":C[k][0]}</button>`).join("")+`<button id="kolo" aria-pressed="${sel.length===4}" ${left.length<4?"disabled":""}>Kolo ya waleed</button></p><button class="go" id="start" ${sel.length?"":"disabled"}>Start ▶</button>`}
+let W=null;
+const sum=a=>a.reduce((x,y)=>x+y,0),elig=i=>!(W.v.suns&&W.v.suns[i]===0),numeric=k=>k==="suns"||k==="diamonds",list=k=>[0,1,2,3].filter(i=>k==="suns"||elig(i));
+function enter(){W.p=0;let k;while(numeric(k=W.steps[W.s])&&list(k).length===1){W.v[k][list(k)[0]]=C[k][1];W.s++}}
+const next=()=>{W.s++;enter()},snap=()=>W.back.push(JSON.stringify([W.s,W.p,W.v,W.order]));
+function points(){const pts=[0,0,0,0];W.steps.forEach(k=>{if(k==="jacks")W.order.forEach((p,x)=>pts[p]=200-50*x);else W.v[k].forEach((n,i)=>pts[i]+=n*C[k][2])});return pts}
+function start(){const steps=["jacks",...Object.keys(C)].filter(k=>sel.includes(k));W={steps,s:0,p:0,v:{},order:[],back:[]};steps.forEach(k=>W.v[k]=[0,0,0,0]);enter();wiz()}
+function wiz(){const el=$("wz");el.hidden=!W;if(!W)return;const k=W.steps[W.s];
+let h=`<div class="bar"><button data-w="back" ${W.back.length?"":"disabled"}>← Back</button><button data-w="close">✕ Cancel</button></div>`;
+const names=(label,off)=>`<div class="big two">${S.names.map((n,i)=>`<button data-n2="${i}" aria-pressed="${label(i)!==""}" ${off(i)?"disabled":""}>${esc(n)}<br>${label(i)}</button>`).join("")}</div>`;
+if(!k){const p=points();h+=`<div class="q">Round result</div>`+S.names.map((n,i)=>`<div class="bar who" style="font-size:1.8rem"><span>${esc(n)}</span><bdi dir="ltr">${p[i]}</bdi></div>`).join("")+`<button class="go" data-w="save">Save ✓</button>`}
+else if(numeric(k)){const i=list(k)[W.p],rem=C[k][1]-sum(W.v[k]);h+=`<div class="q">${C[k][0]} · ${rem} left</div><div class="who">${esc(S.names[i])}</div><div class="big">${Array.from({length:rem+1},(_,x)=>`<button data-num="${x}">${x}</button>`).join("")}</div>`}
+else if(k==="khearts")h+=`<div class="q">Who has the King of Hearts?</div>`+names(()=>"",i=>!elig(i));
+else if(k==="queens"){const t=sum(W.v.queens);h+=`<div class="q">Queens ${t}/4 · tap a name for each queen</div>`+names(i=>W.v.queens[i]?"♛".repeat(W.v.queens[i]):"",i=>!elig(i))+`<button class="go" data-w="next" ${t===4?"":"disabled"}>Next ▶</button>`}
+else h+=`<div class="q">Jacks · tap in finishing order</div>`+names(i=>W.order.includes(i)?"#"+(W.order.indexOf(i)+1):"",i=>W.order.includes(i));
+el.innerHTML=h}
+function wizClick(d){const k=W.steps[W.s];
+if(d.w==="close")W=null;
+else if(d.w==="back"){[W.s,W.p,W.v,W.order]=JSON.parse(W.back.pop())}
+else if(d.w==="save"){S.rounds.push({owner,sel:W.steps,pts:points()});if(status(owner).done)owner=null;W=null;clear();save();draw()}
+else{snap();
+if(d.w==="next")next();
+else if(d.num!==undefined){const L=list(k);W.v[k][L[W.p]]=+d.num;W.p++;const rem=C[k][1]-sum(W.v[k]);if(W.p===L.length-1){W.v[k][L[W.p]]=rem;next()}else if(!rem)next()}
+else{const i=+d.n2;if(k==="khearts"){W.v[k]=[0,0,0,0];W.v[k][i]=1;next()}
+else if(k==="queens"){W.v[k][i]=sum(W.v[k])<4?W.v[k][i]+1:0}
+else{W.order.push(i);if(W.order.length===3){W.order.push([0,1,2,3].find(x=>!W.order.includes(x)));next()}}}}
+wiz()}
 function hist(){$("hist").innerHTML=`<tr><th>Round</th>${S.names.map(n=>`<th>${esc(n)}</th>`).join("")}</tr>`+S.rounds.map(r=>`<tr><td>${esc(S.names[r.owner])}: ${r.sel.map(k=>k==="jacks"?"Jacks":C[k][0]).join(" + ")}</td>${r.pts.map(p=>`<td class="n">${p}</td>`).join("")}</tr>`).join("")}
 function draw(){board();play();hist()}
-const clear=()=>{sel=[];order=[];cnt={}};
-function add(){const fail=m=>$("err").textContent=m;let pts=[0,0,0,0];
-if(!sel.length)return fail("Choose a game first.");
-if(sel.includes("jacks")){if(order.length<4)return fail("Rank all four players.");order.forEach((p,x)=>pts[p]=200-50*x)}
-else for(const k of sel){const v=cnt[k];if(v.reduce((a,b)=>a+b)!==C[k][1])return fail(C[k][0]+": the total must be "+C[k][1]);v.forEach((n,i)=>pts[i]+=n*C[k][2])}
-S.rounds.push({owner,sel:[...sel],pts});if(status(owner).done)owner=null;clear();save();draw()}
+const clear=()=>{sel=[]};
 document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+if(W){wizClick(d);return}
 if(b.id!=="reset"){armed=false;$("reset").textContent="New game"}
 if(d.c){const c=d.c;if(c==="jacks")sel=sel.includes(c)?[]:[c];else{sel=sel.filter(x=>x!=="jacks");sel=sel.includes(c)?sel.filter(x=>x!==c):[...sel,c]}play()}
-else if(d.o){const i=+d.o;order=order.includes(i)?order.filter(x=>x!==i):[...order,i];play()}
-else if(d.k){cnt[d.k][+d.i]=+d.v;for(let i=0;i<4;i++)if(noTricks(i))sel.forEach(k=>{if(k!=="suns"&&cnt[k])cnt[k][i]=0});play()}
 else if(b.id==="kolo"){sel=Object.keys(C);play()}
-else if(b.id==="add")add();
+else if(b.id==="start")start();
 else if(b.id==="fs"){try{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>{})}catch(x){}}
 else if(b.id==="undo"){const r=S.rounds.pop();if(r){owner=r.owner;clear();save();draw()}}
 else if(b.id==="reset"){if(!armed){armed=true;b.textContent="Tap again to confirm";return}armed=false;b.textContent="New game";S.rounds=[];owner=null;clear();save();draw()}});
