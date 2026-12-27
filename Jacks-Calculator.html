@@ -40,6 +40,11 @@ body,#wz,.top{background:var(--page)}
 .top h1,#wz .q,#wz .who{color:var(--ink)}#wz .q{font-size:1.25rem;font-weight:600}#wz .who{font-size:clamp(1.8rem,9vw,3rem)}
 section,.p,button,select{box-shadow:0 2px 8px #0004}button{border-radius:12px;min-height:44px}
 .card{aspect-ratio:5/7;height:clamp(120px,24vh,230px);width:auto!important;background:center/contain no-repeat;filter:drop-shadow(0 8px 14px #0007)}
+.end{display:flex;flex-direction:column;gap:10px}.e{display:flex;justify-content:space-between;align-items:center;gap:10px;border-radius:14px;padding:10px 16px;font-weight:800;color:#1d1606;box-shadow:0 4px 14px #0005;overflow-wrap:anywhere}
+.e1{font-size:clamp(2rem,9vw,3rem);padding-block:22px;background:linear-gradient(135deg,#b8860b,#ffe98a 45%,#d4a017 70%,#fff1a8)}
+.e2{font-size:clamp(1.6rem,7vw,2.3rem);padding-block:14px;background:linear-gradient(135deg,#9aa1a8,#f4f6f8 45%,#aeb5bc 70%,#e8ebee)}
+.e3{font-size:clamp(1.3rem,6vw,1.9rem);background:linear-gradient(135deg,#9a5b2b,#e8ab75 45%,#b06d38 70%,#dc9a63)}
+.e4{align-self:center;width:min(100%,300px);min-height:200px;flex-direction:column;justify-content:center;gap:0;padding:42px 20% 16px 6%;box-shadow:none;color:#fff1de;font-size:1.6rem;text-shadow:0 2px 4px #000,0 0 8px #000;direction:ltr;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27260%27%20height%3D%27200%27%20viewBox%3D%270%200%20260%20200%27%20preserveAspectRatio%3D%27none%27%3E%3Cdefs%3E%3ClinearGradient%20id%3D%27m%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%233f3a36%27/%3E%3Cstop%20offset%3D%27.3%27%20stop-color%3D%27%23a8a39b%27/%3E%3Cstop%20offset%3D%27.6%27%20stop-color%3D%27%236d665f%27/%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%232f2b28%27/%3E%3C/linearGradient%3E%3Cfilter%20id%3D%27r%27%20x%3D%270%27%20y%3D%270%27%20width%3D%27100%25%27%20height%3D%27100%25%27%20color-interpolation-filters%3D%27sRGB%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%27.035%27%20numOctaves%3D%275%27%20seed%3D%274%27/%3E%3CfeColorMatrix%20values%3D%270%200%200%200%20.55%200%200%200%200%20.23%200%200%200%200%20.05%209%200%200%200%20-4%27/%3E%3CfeComposite%20in2%3D%27SourceAlpha%27%20operator%3D%27in%27/%3E%3C/filter%3E%3Cpath%20id%3D%27b%27%20d%3D%27M14%2022H206L194%20186Q110%20204%2026%20186Z%27/%3E%3C/defs%3E%3Cpath%20d%3D%27M200%2052C262%2042%20262%20148%20194%20150%27%20fill%3D%27none%27%20stroke%3D%27%236b4a36%27%20stroke-width%3D%2718%27/%3E%3Cuse%20href%3D%27%23b%27%20fill%3D%27url%28%23m%29%27/%3E%3Cuse%20href%3D%27%23b%27%20fill%3D%27%23000%27%20filter%3D%27url%28%23r%29%27/%3E%3Cellipse%20cx%3D%27110%27%20cy%3D%2722%27%20rx%3D%2798%27%20ry%3D%2715%27%20fill%3D%27%232a170d%27%20stroke%3D%27%239a6a48%27%20stroke-width%3D%277%27/%3E%3Cpath%20d%3D%27M18%2060Q110%2074%20203%2060M23%20160Q110%20174%20196%20160%27%20fill%3D%27none%27%20stroke%3D%27%232f2019%27%20stroke-width%3D%274%27/%3E%3C/svg%3E") center/100% 100% no-repeat}
 </style></head><body><main>
 <header class="top"><h1>♥ Jacks</h1><button class="go" id="reset" style="width:auto;margin:0">＋ New game</button><button id="names">✎ Names</button><button id="fs" aria-label="Full screen">⛶</button></header>
 <div class="board" id="board"></div>
@@ -59,8 +64,9 @@ function status(p){const r=S.rounds.filter(x=>x.owner===p),used=r.flatMap(x=>x.s
 const totals=()=>[0,1,2,3].map(i=>S.rounds.reduce((a,r)=>a+r.pts[i],0));
 function board(){const t=totals(),hi=Math.max(...t),lo=Math.min(...t),on=S.rounds.length&&hi!==lo,rank=x=>!on?0:x===lo?4:1+t.filter(y=>y>x).length;
 $("board").innerHTML=S.names.map((n,i)=>`<div class="p r${rank(t[i])}"><button class="nm" id="names">${esc(n)} ✎</button><div class="s">${t[i]}</div><div class="tag">${["","👑 King","🥈 2nd","🥉 3rd","Kouz"][rank(t[i])]}</div></div>`).join("")}
+const over=()=>[0,1,2,3].every(i=>status(i).done);
 function play(){
-if([0,1,2,3].every(i=>status(i).done)){const t=totals(),hi=Math.max(...t),lo=Math.min(...t);$("play").innerHTML=`<h2>Game over 🎉 King: ${S.names.filter((n,i)=>t[i]===hi).map(esc).join(" & ")}</h2>${hi!==lo?`<h2>Kouz: ${S.names.filter((n,i)=>t[i]===lo).map(esc).join(" & ")}</h2>`:""}`;return}
+if(over()){$("play").innerHTML=`<button class="go" id="res" style="margin:0">Game over 🎉 Show results</button>`;return}
 if(owner===null||status(owner).done)owner=[0,1,2,3].find(i=>!status(i).done);
 const st=status(owner),left=Object.keys(C).filter(k=>!st.used.includes(k));
 if(st.cr===1&&!sel.includes("jacks"))sel=[...left];
@@ -78,6 +84,8 @@ function face(r,s){const red=s==="h"||s==="d",c=red?"#c8102e":"#111",corner=`<te
 return url(`<rect x="3" y="3" width="244" height="344" rx="18" fill="#fffdf8" stroke="#bbb" stroke-width="3"/>${corner}<g transform="rotate(180 125 175)">${corner}</g>`+(r==="A"?pip(s,60,110,130):`<rect x="58" y="42" width="134" height="266" rx="10" fill="none" stroke="#c9a23a" stroke-width="3"/><path d="M82 128L74 74L104 100L125 62L146 100L176 74L168 128Z" fill="#d9ad32" stroke="#8a6414" stroke-width="3"/>${pip(s,70,152,110)}`))}
 const backCard=()=>url(`<defs><pattern id="p" width="22" height="22" patternUnits="userSpaceOnUse"><path d="M11 0L22 11L11 22L0 11Z" fill="none" stroke="#f3d58a" stroke-width="2"/></pattern></defs><rect x="3" y="3" width="244" height="344" rx="18" fill="#fff" stroke="#888" stroke-width="3"/><rect x="18" y="18" width="214" height="314" rx="10" fill="#8e1b25"/><rect x="18" y="18" width="214" height="314" rx="10" fill="url(#p)"/>`);
 function wiz(){const el=$("wz");el.hidden=!W;if(!W)return;
+if(W.m==="end"){const t=totals(),hi=Math.max(...t),lo=Math.min(...t),rank=x=>x===lo&&hi!==lo?4:1+t.filter(y=>y>x).length;
+el.innerHTML=`<div class="who">Game over 🎉</div><div class="end">`+[0,1,2,3].sort((a,b)=>t[b]-t[a]).map(i=>{const r=rank(t[i]);return`<div class="e e${r}"><span>${["","👑","🥈","🥉","Kouz"][r]} ${esc(S.names[i])}</span><bdi dir="ltr">${t[i]}</bdi></div>`}).join("")+`</div><button class="go" data-w="new">New game</button><button data-w="close">Close</button>`;return}
 if(W.m){el.innerHTML=W.m==="names"?`<div class="q">Player names</div>`+S.names.map((n,i)=>`<input data-n="${i}" value="${esc(n)}" aria-label="Player ${i+1}" autocomplete="off">`).join("")+`<button class="go" data-w="close">Done ✓</button>`:`<div class="who" style="font-size:2rem">${W.m==="undo"?"Undo the last round?":"Start a new game? All scores will be cleared."}</div><button class="go" data-w="yes">Yes</button><button data-w="close">No, go back</button>`;return}
 const k=W.steps[W.s];
 const art=k==="suns"?backCard():k==="khearts"?face("K","h"):k==="queens"?face("Q","cdhs"[Math.min(sum(W.v.queens),3)]):k==="diamonds"?face("A","d"):"";
@@ -91,11 +99,11 @@ else if(k==="queens"){const t=sum(W.v.queens);h+=`<div class="q">Queens ${t}/4 �
 else h+=`<div class="q">Jacks · tap in finishing order</div>`+names(i=>W.order.includes(i)?"#"+(W.order.indexOf(i)+1):"",i=>W.order.includes(i));
 el.innerHTML=h}
 function wizClick(d){
-if(W.m){if(d.w==="yes"){if(W.m==="undo"){const r=S.rounds.pop();if(r)owner=r.owner}else{S.rounds=[];owner=null}clear();save()}if(d.w){W=null;draw();wiz()}return}
+if(W.m){if(d.w==="new"){W={m:"reset"};wiz();return}if(d.w==="yes"){if(W.m==="undo"){const r=S.rounds.pop();if(r)owner=r.owner}else{S.rounds=[];owner=null}clear();save()}if(d.w){W=null;draw();wiz()}return}
 const k=W.steps[W.s];
 if(d.w==="close")W=null;
 else if(d.w==="back"){[W.s,W.p,W.v,W.order,W.f]=JSON.parse(W.back.pop())}
-else if(d.w==="save"){S.rounds.push({owner,sel:W.steps,pts:points()});if(status(owner).done)owner=null;W=null;clear();save();draw()}
+else if(d.w==="save"){S.rounds.push({owner,sel:W.steps,pts:points()});if(status(owner).done)owner=null;W=null;clear();save();draw();if(over())W={m:"end"}}
 else{snap();
 if(d.w==="next")next();
 else if(d.num!==undefined){const i=W.p;W.v[k][i]=+d.num;W.f[i]=true;W.p=null;const open=list(k).filter(j=>!W.f[j]),rem=C[k][1]-sum(W.v[k]);if(open.length===1){W.v[k][open[0]]=rem;next()}else if(!rem)next();else if(!open.length)W.f=[false,false,false,false].map((x,j)=>j!==i&&W.f[j])}
@@ -112,7 +120,7 @@ if(d.c){const c=d.c;if(c==="jacks")sel=sel.includes(c)?[]:[c];else{sel=sel.filte
 else if(b.id==="kolo"){sel=Object.keys(C);play()}
 else if(b.id==="start")start();
 else if(b.id==="fs"){try{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>{})}catch(x){}}
-else if(b.id==="names"||b.id==="reset"||b.id==="undo"){if(b.id==="undo"&&!S.rounds.length)return;W={m:b.id};wiz()}});
+else if(b.id==="names"||b.id==="reset"||b.id==="undo"||b.id==="res"){if(b.id==="undo"&&!S.rounds.length)return;W={m:b.id==="res"?"end":b.id};wiz()}});
 document.addEventListener("change",e=>{const t=e.target;if(t.id==="own"){owner=+t.value;clear();play()}else if(t.dataset.n){S.names[+t.dataset.n]=t.value.trim()||"Player "+(+t.dataset.n+1);save();draw()}});
 draw();
 </script></body></html>
