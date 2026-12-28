@@ -73,6 +73,7 @@ if(st.cr===1&&!sel.includes("jacks"))sel=[...left];
 $("play").innerHTML=`<div class="row"><label for="own">Who’s choosing?</label><select id="own">${S.names.map((n,i)=>`<option value="${i}" ${i===owner?"selected":""} ${status(i).done?"disabled":""}>${esc(n)}</option>`).join("")}</select></div><p class="row">`+["jacks",...Object.keys(C)].map(k=>`<button data-c="${k}" aria-pressed="${sel.includes(k)}" ${st.used.includes(k)?"disabled":""}>${k==="jacks"?"Jacks":C[k][0]}</button>`).join("")+`<button id="kolo" aria-pressed="${sel.length===4}" ${left.length<4?"disabled":""}>Kolo ya waleed</button></p><button class="go" id="start" ${sel.length?"":"disabled"}>Start ▶</button>`}
 let W=null;
 const sum=a=>a.reduce((x,y)=>x+y,0),elig=i=>!(W.v.suns&&W.v.suns[i]===0),numeric=k=>k==="suns"||k==="diamonds",list=k=>[0,1,2,3].filter(i=>k==="suns"||elig(i));
+function cap(k,i){if(k==="suns"||!W.v.suns)return C[k][1];const n=4*W.v.suns[i],king=W.v.khearts?W.v.khearts[i]:0,q=W.v.queens?W.v.queens[i]:0;return Math.max(0,Math.min(C[k][1],k==="queens"?n-king:n-king-q+(q?1:0)))}
 function enter(){W.p=null;W.f=[false,false,false,false];let k;while((k=W.steps[W.s])&&k!=="jacks"&&list(k).length===1){W.v[k][list(k)[0]]=C[k][1];W.s++}}
 const next=()=>{W.s++;enter()},snap=()=>W.back.push(JSON.stringify([W.s,W.p,W.v,W.order,W.f]));
 function points(){const pts=[0,0,0,0];W.steps.forEach(k=>{if(k==="jacks")W.order.forEach((p,x)=>pts[p]=200-50*x);else W.v[k].forEach((n,i)=>pts[i]+=n*C[k][2])});return pts}
@@ -93,7 +94,7 @@ let h=`<div class="bar"><button data-w="back" ${W.back.length?"":"disabled"}>←
 if(art)h+=`<div class="card" aria-hidden="true" style='background-image:${art}'></div>`;
 const names=(label,off)=>`<div class="big two">${S.names.map((n,i)=>`<button data-n2="${i}" aria-pressed="${numeric(k)?W.p===i:label(i)!==""}" ${off(i)?"disabled":""}>${esc(n)}<br>${label(i)}</button>`).join("")}</div>`;
 if(!k){const p=points();h+=`<div class="q">Round result</div>`+S.names.map((n,i)=>`<div class="bar who" style="font-size:1.8rem"><span>${esc(n)}</span><bdi dir="ltr">${p[i]}</bdi></div>`).join("")+`<button class="go" data-w="save">Save ✓</button>`}
-else if(numeric(k)){const i=W.p,rem=C[k][1]-sum(W.v[k]);h+=`<div class="q">${C[k][0]} · ${rem} left · tap a name, then a number</div>`+names(j=>W.f[j]||(k!=="suns"&&!elig(j))?String(W.v[k][j]):"",j=>k!=="suns"&&!elig(j));if(i!==null)h+=`<div class="who">${esc(S.names[i])}</div><div class="big">${Array.from({length:rem+W.v[k][i]+1},(_,x)=>`<button data-num="${x}">${x}</button>`).join("")}</div>`}
+else if(numeric(k)){const i=W.p,rem=C[k][1]-sum(W.v[k]);h+=`<div class="q">${C[k][0]} · ${rem} left · tap a name, then a number</div>`+names(j=>W.f[j]||(k!=="suns"&&!elig(j))?String(W.v[k][j]):"",j=>k!=="suns"&&!elig(j));if(i!==null)h+=`<div class="who">${esc(S.names[i])}</div><div class="big">${(()=>{const have=rem+W.v[k][i],max=Math.min(have,cap(k,i)),min=Math.max(0,have-sum(list(k).filter(j=>j!==i&&!W.f[j]).map(j=>cap(k,j))));return Array.from({length:Math.max(0,max-min+1)},(_,x)=>`<button data-num="${x+min}">${x+min}</button>`).join("")})()}</div>`}
 else if(k==="khearts")h+=`<div class="q">Who has the King of Hearts?</div>`+names(()=>"",i=>!elig(i));
 else if(k==="queens"){const t=sum(W.v.queens);h+=`<div class="q">Queens ${t}/4 · tap a name for each queen</div>`+names(i=>W.v.queens[i]?"♛".repeat(W.v.queens[i]):"",i=>!elig(i))+`<button class="go" data-w="next" ${t===4?"":"disabled"}>Next ▶</button>`}
 else h+=`<div class="q">Jacks · tap in finishing order</div>`+names(i=>W.order.includes(i)?"#"+(W.order.indexOf(i)+1):"",i=>W.order.includes(i));
@@ -108,7 +109,7 @@ else{snap();
 if(d.w==="next")next();
 else if(d.num!==undefined){const i=W.p;W.v[k][i]=+d.num;W.f[i]=true;W.p=null;const open=list(k).filter(j=>!W.f[j]),rem=C[k][1]-sum(W.v[k]);if(open.length===1){W.v[k][open[0]]=rem;next()}else if(!rem)next();else if(!open.length)W.f=[false,false,false,false].map((x,j)=>j!==i&&W.f[j])}
 else{const i=+d.n2;if(numeric(k))W.p=i;else if(k==="khearts"){W.v[k]=[0,0,0,0];W.v[k][i]=1;next()}
-else if(k==="queens"){W.v[k][i]=sum(W.v[k])<4?W.v[k][i]+1:0}
+else if(k==="queens"){W.v[k][i]=sum(W.v[k])<4&&W.v[k][i]<cap(k,i)?W.v[k][i]+1:0}
 else{W.order.push(i);if(W.order.length===3){W.order.push([0,1,2,3].find(x=>!W.order.includes(x)));next()}}}}
 wiz()}
 function hist(){$("hist").innerHTML=`<tr><th>Round</th>${S.names.map(n=>`<th>${esc(n)}</th>`).join("")}</tr>`+S.rounds.map(r=>`<tr><td>${esc(S.names[r.owner])}: ${r.sel.map(k=>k==="jacks"?"Jacks":C[k][0]).join(" + ")}</td>${r.pts.map(p=>`<td class="n">${p}</td>`).join("")}</tr>`).join("")}
